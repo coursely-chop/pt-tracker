@@ -11,6 +11,7 @@ const ICON_KEY_BY_KIND: Record<Load["kind"], string> = {
   machine: "precision_manufacturing",
   band: "cable",
   loopBand: "all_inclusive",
+  ptBand: "cable",
   bodyweight: "accessibility_new",
 };
 

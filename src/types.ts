@@ -37,7 +37,17 @@ export interface LoopBandLoad {
   strengths: ("light" | "moderate" | "strong")[];
 }
 
-export type Load = FreeWeightLoad | BandLoad | BodyweightLoad | LoopBandLoad | MachineLoad;
+export type PtBandColor = "yellow" | "red" | "green" | "blue" | "black";
+
+/** A flat therapy band (TheraBand and the like) — identified only by color,
+ * since these have no meaningful lbs rating (pull depends on how far you
+ * stretch it). One band at a time. */
+export interface PtBandLoad {
+  kind: "ptBand";
+  color: PtBandColor;
+}
+
+export type Load = FreeWeightLoad | BandLoad | BodyweightLoad | LoopBandLoad | MachineLoad | PtBandLoad;
 
 export interface RepRange {
   min: number;

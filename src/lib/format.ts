@@ -1,4 +1,11 @@
-import { LOOP_BAND_HEX, LOOP_BAND_STRENGTHS, pickWarmupLoopBand, pickWarmupWeight } from "./equipment";
+import {
+  LOOP_BAND_HEX,
+  LOOP_BAND_STRENGTHS,
+  PT_BAND_HEX,
+  pickWarmupLoopBand,
+  pickWarmupPtBand,
+  pickWarmupWeight,
+} from "./equipment";
 import type { Equipment, Exercise, ExerciseTarget, Load, LoopBandLoad } from "../types";
 
 export function capitalize(s: string): string {
@@ -38,6 +45,7 @@ function loadToRow(load: Load | null): { text: string; swatches: string[] } {
     const label = load.strengths.map(capitalize).join(" + ");
     return { text: label || "—", swatches: load.strengths.map((s) => LOOP_BAND_HEX[s]) };
   }
+  if (load.kind === "ptBand") return { text: capitalize(load.color), swatches: [PT_BAND_HEX[load.color]] };
   return { text: `${load.lbs} lbs`, swatches: [] };
 }
 
@@ -109,6 +117,7 @@ export function computeWarmupLoad(load: Load | null, equipment: Equipment, isGym
     const strengths = pickWarmupLoopBand(load.strengths, catalog);
     return strengths.length > 0 ? { kind: "loopBand", strengths: strengths as LoopBandLoad["strengths"] } : { kind: "bodyweight" };
   }
+  if (load.kind === "ptBand") return { kind: "ptBand", color: pickWarmupPtBand(load.color) };
   // Tube bands come in 10 lb steps, so the warmup rounds to the nearest 10.
   const lbs = Math.max(0, roundTo(load.lbs * 0.625, 10));
   return lbs > 0 ? { kind: "band", lbs } : { kind: "bodyweight" };

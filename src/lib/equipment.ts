@@ -1,3 +1,5 @@
+import type { PtBandColor } from "../types";
+
 /** Seed defaults for a fresh install / migration fallback — see Equipment in
  * types.ts for the actual user-editable lists (Equipment screen). The original
  * hardcoded setup (before Equipment existed) was a 3 lb and a 10 lb dumbbell
@@ -27,6 +29,27 @@ const LOOP_BAND_RANK: Record<string, number> = { light: 1, moderate: 2, strong: 
 
 export function computeLoopBandWeight(strengths: string[]): number {
   return strengths.reduce((total, s) => total + (LOOP_BAND_RANK[s] ?? 0), 0);
+}
+
+/** PT bands (flat therapy bands), **weakest to strongest**, in TheraBand's
+ * order: yellow, red, green, blue, black. (TheraBand also makes tan below
+ * yellow and silver/gold above black; other brands order colors differently.)
+ * No ownership list — these travel with you, and there are only five. */
+export const PT_BAND_COLORS: PtBandColor[] = ["yellow", "red", "green", "blue", "black"];
+
+/** "black" is a dark grey stand-in so it stays visible on the dark background. */
+export const PT_BAND_HEX: Record<PtBandColor, string> = {
+  yellow: "#eab308",
+  red: "#ef4444",
+  green: "#22c55e",
+  blue: "#3b82f6",
+  black: "#52525b",
+};
+
+/** A PT band warmup is one step lighter than the working color; yellow, the
+ * lightest, warms up as itself. */
+export function pickWarmupPtBand(working: PtBandColor): PtBandColor {
+  return PT_BAND_COLORS[Math.max(0, PT_BAND_COLORS.indexOf(working) - 1)];
 }
 
 /**

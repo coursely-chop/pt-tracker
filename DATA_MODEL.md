@@ -119,6 +119,7 @@ Weight isn't always a plain number — the note mixes free weights and resistanc
 ```
 { kind: "freeWeight", lbs: number }
 { kind: "band", lbs: number }
+{ kind: "ptBand", color: "yellow" | "red" | "green" | "blue" | "black" }
 { kind: "bodyweight" }
 { kind: "loopBand", strengths: ("light" | "moderate" | "strong")[] }
 { kind: "machine", lbs: number, increment: number }
@@ -129,6 +130,8 @@ A tube band is recorded by **total resistance in lbs, nothing else** — no colo
 **Migration** (`convertBandLoads()` in `storage.ts`): every band load anywhere in an exercise — working targets, either side, warmup overrides, history entries — is rewritten from the color shape to `{ lbs }` on load: `overrideLbs` if it was set, else the sum of the old color weights, else 10 for an empty selection. It accepts both shapes permanently (not a one-time pass) because an older copy can arrive at any time — a phone still on the previous version pushing to the cloud. `Equipment.ownedBands` is dropped the same way. Verified against a real production snapshot: all 56 band loads converted to the exact expected totals, history/completion/workout counts unchanged.
 
 `machine` is a weight-stack or plate-loaded machine — its own kind rather than reusing `freeWeight`, for two reasons: a machine isn't owned equipment (nothing in Equipment Settings tracks it, and the restrict-to-home-equipment logic — see `equipment` below — has no meaning for it), and it doesn't share free weights' fixed 0/3/5/+2.5 ladder. `increment` is stored per-load (not app-wide) because it genuinely varies machine to machine — a leg press might move in 15s, a cable stack in 2.5s — and is editable right in `LoadEditor` alongside the weight itself, not in Equipment Settings.
+
+`ptBand` is a flat therapy band (TheraBand-style), identified **only by color** — no lbs, since pull depends on stretch. One band per load. `PT_BAND_COLORS` in `lib/equipment.ts` lists them weakest to strongest (yellow, red, green, blue, black, TheraBand's order), and the warmup is `pickWarmupPtBand()`: one color lighter, yellow staying yellow. Nothing tracks which ones are owned. Having no number, `ptBand` entries are recorded in `progression[]` but not plotted.
 
 `loopBand` is a second, separate kind of band (e.g. Lateral Band Walks) — a closed loop, often worn multiple at once (e.g. light + strong together), so like `band` above it's an array rather than a single value; unlike `band`, though, there's no real lbs weight to sum, just an ordinal ranking (see `computeLoopBandWeight()`). Kept as its own `Load` kind (not folded into `band`) even though the two catalogs' color names happen to overlap ("blue", "black") — a loop band and a tube band are physically different equipment, and `Equipment.ownedLoopBands` is tracked separately from `ownedBands` for the same reason. Its warmup uses `pickWarmupLoopBand()` in `lib/equipment.ts`, which shares its combo-search core with `pickWarmupBand()`, substituting ordinal rank (light=1/moderate=2/strong=3) for real weight.
 

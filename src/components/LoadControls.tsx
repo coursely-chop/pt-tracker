@@ -1,6 +1,6 @@
 import { createContext, useContext } from "react";
 import { capitalize } from "../lib/format";
-import { LOOP_BAND_HEX, LOOP_BAND_STRENGTHS } from "../lib/equipment";
+import { LOOP_BAND_HEX, LOOP_BAND_STRENGTHS, PT_BAND_COLORS, PT_BAND_HEX } from "../lib/equipment";
 import { useData } from "../lib/DataContext";
 import type { Load, LoopBandLoad } from "../types";
 
@@ -10,6 +10,7 @@ import type { Load, LoopBandLoad } from "../types";
 export function formatLoadPreview(load: Load): string {
   if (load.kind === "bodyweight") return "Bodyweight";
   if (load.kind === "loopBand") return load.strengths.map(capitalize).join(" & ") || "—";
+  if (load.kind === "ptBand") return capitalize(load.color);
   return `${load.lbs} lbs`;
 }
 
@@ -18,6 +19,7 @@ export const LOAD_KINDS: { kind: Load["kind"]; label: string }[] = [
   { kind: "machine", label: "Machine" },
   { kind: "band", label: "Band" },
   { kind: "loopBand", label: "Loop Band" },
+  { kind: "ptBand", label: "PT Band" },
   { kind: "bodyweight", label: "Bodyweight" },
 ];
 
@@ -38,6 +40,10 @@ export function convertLoad(current: Load, kind: Load["kind"]): Load {
       return { kind: "band", lbs: "lbs" in current ? Math.max(BAND_STEP, roundToStep(current.lbs, BAND_STEP)) : 20 };
     case "loopBand":
       return { kind: "loopBand", strengths: current.kind === "loopBand" ? current.strengths : [] };
+    case "ptBand":
+      // Starts at the lightest: there's no meaningful pounds-to-color
+      // conversion, and too light is the safer guess.
+      return { kind: "ptBand", color: current.kind === "ptBand" ? current.color : "yellow" };
     case "bodyweight":
       return { kind: "bodyweight" };
   }
@@ -291,6 +297,29 @@ export function LoadEditor({ load, setLoad }: { load: Load; setLoad: (l: Load) =
             setLoad({ ...machineLoad, increment, lbs: roundToStep(machineLoad.lbs, increment) })
           }
         />
+      </div>
+    );
+  }
+
+  if (load.kind === "ptBand") {
+    // One band at a time, weakest to strongest left to right.
+    return (
+      <div className="load-editor">
+        <div className="band-picker">
+          {PT_BAND_COLORS.map((color) => (
+            <button
+              key={color}
+              type="button"
+              className={`band-swatch${load.color === color ? " selected" : ""}`}
+              style={{ backgroundColor: PT_BAND_HEX[color] }}
+              onClick={() => setLoad({ kind: "ptBand", color })}
+              aria-pressed={load.color === color}
+              aria-label={`${color} PT band`}
+              title={capitalize(color)}
+            />
+          ))}
+          <div className="band-weight">{capitalize(load.color)}</div>
+        </div>
       </div>
     );
   }

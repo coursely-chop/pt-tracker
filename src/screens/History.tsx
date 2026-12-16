@@ -75,8 +75,8 @@ export default function History() {
 
       {skippedCount > 0 && (
         <p className="chart-note">
-          {skippedCount} earlier {skippedCount === 1 ? "entry" : "entries"} recorded only weight or only reps, not
-          both — not shown on the chart.
+          {skippedCount} {skippedCount === 1 ? "entry isn't" : "entries aren't"} on the chart, which needs both a
+          weight in pounds and a rep count.
         </p>
       )}
 
