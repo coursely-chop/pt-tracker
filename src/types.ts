@@ -77,6 +77,10 @@ export interface ProgressionEntry {
   reps: number | null;
   note: string | null;
   side?: "left" | "right";
+  /** The workout the change was made in. History is still charted per venue;
+   * this keeps two workouts' changes on the same day from overwriting each
+   * other. Absent on older entries. */
+  workoutId?: string;
   /** Which kind of workout the change was made from. Home and Gym weights
    * are independent (see ByWorkoutType), so a shared timeline mixed a gym
    * 45 lb press in with a home 20 lb one. Absent on entries from before
@@ -108,9 +112,21 @@ export interface ByWorkoutType<T> {
   gym: T;
 }
 
+/** How one exercise is set up inside one workout: resistance type, weight,
+ * reps and warmup. Each workout owns its copy, so changing it in one (bodyweight
+ * for a vacation workout, say) never changes another. */
+export interface ExerciseSettings {
+  target: ExerciseTarget;
+  warmupLoad: WarmupOverride;
+  warmupReps: number | null;
+}
+
 export interface Exercise {
   id: string;
   name: string;
+  /** **Starting values only** — what the exercise looks like when it's first
+   * added to a workout (updated to whatever was last saved). The values a
+   * workout actually shows and edits are its own, in Workout.settings. */
   targets: ByWorkoutType<ExerciseTarget>;
   /** Rep count for warmup sets — the one thing about warmup that varies per
    * exercise and isn't derivable from the working target. Null means this
@@ -176,6 +192,9 @@ export interface Workout {
   /** An optional emoji shown beside the workout's name on the Home Screen, so
    * a list of text-only titles is easier to tell apart at a glance. */
   emoji?: string;
+  /** Per-exercise setup for this workout, keyed by exercise id — see
+   * ExerciseSettings and lib/settings.ts. */
+  settings?: Record<string, ExerciseSettings>;
   structure: WorkoutStructure;
   supersets: Superset[];
 }

@@ -74,7 +74,7 @@ export default function Progress() {
         const changed = row.series.some((s) => s.points.length > 1);
         const body = (
           <>
-            <ExerciseIcon icon={resolveExerciseIcon(row.exercise, venue)} size={22} className="progress-row-icon" />
+            <ExerciseIcon icon={resolveExerciseIcon(row.exercise.targets[venue])} size={22} className="progress-row-icon" />
             <div className="progress-row-text">
               <div className="progress-row-name">{row.exercise.name}</div>
               {row.series.map((s) => (

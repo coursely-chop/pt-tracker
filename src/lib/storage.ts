@@ -1,6 +1,7 @@
 import seedData from "../data/seed-data.json";
+import { withSettings } from "./settings";
 import { DEFAULT_OWNED_DUMBBELLS, DEFAULT_OWNED_KETTLEBELLS, DEFAULT_OWNED_LOOP_BANDS } from "./equipment";
-import type { Equipment, Exercise, Note, Profile, SeedData, Workout, WorkoutCompletion } from "../types";
+import type { Equipment, Exercise, ExerciseSettings, Note, Profile, SeedData, Workout, WorkoutCompletion } from "../types";
 
 /** Workout shape before home/gym existed — every workout was implicitly a
  * home workout. */
@@ -142,8 +143,7 @@ function migrate(parsed: Partial<SeedData>): SeedData {
   // are read here, so there's no need to force the whole file through
   // today's Exercise shape just to look those two up.
   const seedExercises = seedData.exercises as unknown as { id: string; warmupReps: number | null }[];
-  return {
-    exercises: (parsed.exercises ?? []).map((e) => {
+  const exercises = (parsed.exercises ?? []).map((e) => {
       const legacy = e as Exercise & LegacyExerciseFields;
       const { warmup: _warmup, warmupSpec: _warmupSpec, ...rest } = legacy;
       // Backfills warmupReps from the current seed defaults only when the
@@ -171,8 +171,15 @@ function migrate(parsed: Partial<SeedData>): SeedData {
         targets: legacy.targets ?? ({ home: legacy.target, gym: legacy.target } as Exercise["targets"]),
         warmupLoads: legacy.warmupLoads ?? { home: legacy.warmupLoad ?? null, gym: legacy.warmupLoad ?? null },
       }) as Exercise;
-    }),
-    workouts: (parsed.workouts ?? []).map((w) => ({ ...w, type: (w as Workout & LegacyWorkout).type ?? "home" })),
+  });
+  return {
+    exercises,
+    // Every workout gets its own copy of each exercise's setup. For data from
+    // before that existed, it's snapshotted from the shared values here, so
+    // nothing looks different until a workout is next edited.
+    workouts: (parsed.workouts ?? []).map((w) =>
+      withSettings({ ...w, type: (w as Workout & LegacyWorkout).type ?? "home" }, exercises)
+    ),
     completions: parsed.completions ?? [],
     notes: parsed.notes ?? [],
     // Predates the Equipment screen (or predates the dumbbell/kettlebell split
@@ -225,12 +232,18 @@ function saveData(data: SeedData): void {
   void pushToCloud(data);
 }
 
-/** Replaces one exercise in storage (by id) and persists the whole data set. */
-export function saveExercise(exercise: Exercise): SeedData {
+/** Saves an edit made to an exercise from inside one workout: that workout's
+ * settings for it, plus the exercise itself (name, history, starting values).
+ * loadData() runs first, so every other workout already holds its own copy
+ * before the shared starting values change. */
+export function saveExerciseInWorkout(exercise: Exercise, workoutId: string, settings: ExerciseSettings): SeedData {
   const data = loadData();
   const next: SeedData = {
     ...data,
     exercises: data.exercises.map((e) => (e.id === exercise.id ? exercise : e)),
+    workouts: data.workouts.map((w) =>
+      w.id === workoutId ? { ...w, settings: { ...w.settings, [exercise.id]: settings } } : w
+    ),
   };
   saveData(next);
   return next;
@@ -247,7 +260,7 @@ export function addExercise(exercise: Exercise): SeedData {
 /** Appends a brand-new workout. */
 export function addWorkout(workout: Workout): SeedData {
   const data = loadData();
-  const next: SeedData = { ...data, workouts: [...data.workouts, workout] };
+  const next: SeedData = { ...data, workouts: [...data.workouts, withSettings(workout, data.exercises)] };
   saveData(next);
   return next;
 }
@@ -255,7 +268,16 @@ export function addWorkout(workout: Workout): SeedData {
 /** Replaces one workout in storage (by id) and persists the whole data set. */
 export function saveWorkout(workout: Workout): SeedData {
   const data = loadData();
-  const next: SeedData = { ...data, workouts: data.workouts.map((w) => (w.id === workout.id ? workout : w)) };
+  // The builder hands back only the workout's structure, so carry over the
+  // settings already stored for it — and give newly added exercises theirs.
+  const next: SeedData = {
+    ...data,
+    workouts: data.workouts.map((w) =>
+      w.id === workout.id
+        ? withSettings({ ...workout, settings: { ...w.settings, ...workout.settings } }, data.exercises)
+        : w
+    ),
+  };
   saveData(next);
   return next;
 }

@@ -11,7 +11,7 @@ import {
   pushLocalToCloud,
   saveCompletion,
   saveEquipment,
-  saveExercise,
+  saveExerciseInWorkout,
   saveNote,
   saveProfile,
   saveWorkout,
@@ -79,7 +79,7 @@ interface DataContextValue {
   profile: Profile;
   getExercise: (id: string) => Exercise | undefined;
   getWorkout: (id: string) => Workout | undefined;
-  updateExercise: (exerciseId: string, isGym: boolean, update: ExerciseUpdate) => void;
+  updateExercise: (exerciseId: string, workoutId: string, update: ExerciseUpdate) => void;
   createExercise: (input: NewExerciseInput) => string;
   createWorkout: (input: NewWorkoutInput) => string;
   updateWorkout: (workoutId: string, input: NewWorkoutInput) => void;
@@ -100,11 +100,10 @@ interface DataContextValue {
   toggleNotePinned: (noteId: string) => void;
   deleteNote: (noteId: string) => void;
   editingExerciseId: string | null;
-  /** True when the exercise currently open in Edit Mode was reached from a
-   * gym workout — LoadEditor reads this to skip the home-equipment stepper
-   * restriction regardless of the global setting. */
-  editingExerciseIsGym: boolean;
-  openEditMode: (exerciseId: string, isGymWorkout?: boolean) => void;
+  /** The workout Edit Mode was opened from — its settings are what get
+   * edited. */
+  editingWorkoutId: string | null;
+  openEditMode: (exerciseId: string, workoutId: string) => void;
   closeEditMode: () => void;
   addOwnedDumbbell: (lbs: number) => void;
   removeOwnedDumbbell: (lbs: number) => void;
@@ -120,10 +119,10 @@ const DataContext = createContext<DataContextValue | null>(null);
 export function DataProvider({ children }: { children: ReactNode }) {
   const [data, setData] = useState<SeedData>(() => loadData());
   const [editingExerciseId, setEditingExerciseId] = useState<string | null>(null);
-  const [editingExerciseIsGym, setEditingExerciseIsGym] = useState(false);
+  const [editingWorkoutId, setEditingWorkoutId] = useState<string | null>(null);
 
-  function openEditMode(exerciseId: string, isGymWorkout = false) {
-    setEditingExerciseIsGym(isGymWorkout);
+  function openEditMode(exerciseId: string, workoutId: string) {
+    setEditingWorkoutId(workoutId);
     setEditingExerciseId(exerciseId);
   }
 
@@ -165,26 +164,40 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const getExercise = (id: string) => data.exercises.find((e) => e.id === id);
   const getWorkout = (id: string) => data.workouts.find((w) => w.id === id);
 
-  function updateExercise(exerciseId: string, isGym: boolean, update: ExerciseUpdate) {
+  function updateExercise(exerciseId: string, workoutId: string, update: ExerciseUpdate) {
     const exercise = data.exercises.find((e) => e.id === exerciseId);
-    if (!exercise) return;
-    const bucket = isGym ? "gym" : "home";
+    const workout = data.workouts.find((w) => w.id === workoutId);
+    if (!exercise || !workout) return;
+    const bucket = workout.type;
     // Saving several times in one day (fixing a typo, nudging a weight) keeps
     // only the last value for that day/venue/side, not one row per save —
     // the earlier ones were never real checkpoints. Entries carrying a note
     // are deliberate and always kept.
+    const entries = update.entries.map((e) => ({ ...e, workoutId }));
     const superseded = (p: ProgressionEntry) =>
       p.note === null &&
-      update.entries.some((n) => n.date === p.date && n.side === p.side && (n.venue ?? "home") === (p.venue ?? "home"));
+      entries.some(
+        (n) =>
+          n.date === p.date &&
+          n.side === p.side &&
+          (n.venue ?? "home") === (p.venue ?? "home") &&
+          (p.workoutId === undefined || p.workoutId === n.workoutId)
+      );
     const updated: Exercise = {
       ...exercise,
       name: update.name,
       targets: { ...exercise.targets, [bucket]: update.target },
-      progression: [...exercise.progression.filter((p) => !superseded(p)), ...update.entries],
+      progression: [...exercise.progression.filter((p) => !superseded(p)), ...entries],
       warmupLoads: { ...exercise.warmupLoads, [bucket]: update.warmupLoad },
       warmupReps: update.warmupReps,
     };
-    setData(saveExercise(updated));
+    setData(
+      saveExerciseInWorkout(updated, workoutId, {
+        target: update.target,
+        warmupLoad: update.warmupLoad,
+        warmupReps: update.warmupReps,
+      })
+    );
   }
 
   function createExercise(input: NewExerciseInput): string {
@@ -364,7 +377,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
     toggleNotePinned,
     deleteNote,
     editingExerciseId,
-    editingExerciseIsGym,
+    editingWorkoutId,
     openEditMode,
     closeEditMode: () => setEditingExerciseId(null),
     addOwnedDumbbell,

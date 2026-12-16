@@ -11,6 +11,7 @@ import {
   formatLoadPreview,
 } from "./LoadControls";
 import { computeWarmupLoad, localDateISO } from "../lib/format";
+import { settingsFor } from "../lib/settings";
 import { useData, type ExerciseUpdate } from "../lib/DataContext";
 import type { Exercise, ExerciseTarget, Load, ProgressionEntry, SideTarget, WarmupOverride } from "../types";
 
@@ -121,9 +122,8 @@ function targetKey(t: ExerciseTarget): string {
 
 interface ExerciseSheetProps {
   exercise: Exercise;
-  /** Which kind of workout this was opened from — weights and warmup are
-   * saved for that kind only (Home and Gym are independent), while the name
-   * is shared. */
+  /** Which kind of workout this is for — decides whether warmup suggestions
+   * use home equipment. */
   isGym: boolean;
   /** A brand-new exercise: nothing is saved until Save, and no history entry
    * is written for its first weights. */
@@ -324,7 +324,9 @@ export default function ExerciseSheet({ exercise, isGym, isNew = false, onSave, 
             </button>
           </div>
           <div className="detail-hint sheet-scope-hint">
-            Weights and warmup below are for {isGym ? "Gym" : "Home"} workouts only.
+            {isNew
+              ? "You can set different weights for it in each workout later."
+              : "Weights and warmup below are for this workout only. The name is shared."}
           </div>
 
           <div className="edit-mode-section">
@@ -432,19 +434,31 @@ export default function ExerciseSheet({ exercise, isGym, isNew = false, onSave, 
 }
 
 /** Opens ExerciseSheet for whichever existing exercise the app has asked to
- * edit (tapping a workout's warmup/working row anywhere). Keyed by exercise
- * and venue so every field mounts fresh each time it opens. */
+ * edit (tapping a workout's warmup/working row anywhere). The sheet is given
+ * the exercise *as set up in that workout*, and saving writes back to that
+ * workout only. Keyed by exercise and workout so every field mounts fresh. */
 export function EditExerciseHost() {
-  const { editingExerciseId, editingExerciseIsGym, closeEditMode, getExercise, updateExercise } = useData();
+  const { editingExerciseId, editingWorkoutId, closeEditMode, getExercise, getWorkout, updateExercise } = useData();
   const exercise = editingExerciseId ? getExercise(editingExerciseId) : undefined;
-  if (!exercise) return null;
+  const workout = editingWorkoutId ? getWorkout(editingWorkoutId) : undefined;
+  if (!exercise || !workout) return null;
+
+  const settings = settingsFor(workout, exercise);
+  const venue = workout.type;
+  const asSetUpHere: Exercise = {
+    ...exercise,
+    targets: { ...exercise.targets, [venue]: settings.target },
+    warmupLoads: { ...exercise.warmupLoads, [venue]: settings.warmupLoad },
+    warmupReps: settings.warmupReps,
+  };
+
   return (
     <ExerciseSheet
-      key={`${exercise.id}:${editingExerciseIsGym}`}
-      exercise={exercise}
-      isGym={editingExerciseIsGym}
+      key={`${exercise.id}:${workout.id}`}
+      exercise={asSetUpHere}
+      isGym={venue === "gym"}
       onSave={(update) => {
-        updateExercise(exercise.id, editingExerciseIsGym, update);
+        updateExercise(exercise.id, workout.id, update);
         closeEditMode();
       }}
       onClose={closeEditMode}

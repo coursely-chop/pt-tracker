@@ -106,7 +106,7 @@ export default function ExercisePickerSheet({ onClose, onSelect, excludeExercise
                   <span className="picker-check" aria-hidden="true">
                     {isSelected ? "✓" : ""}
                   </span>
-                  <ExerciseIcon icon={resolveExerciseIcon(exercise, isGym ? "gym" : "home")} size={22} className="picker-item-icon" />
+                  <ExerciseIcon icon={resolveExerciseIcon(exercise.targets[isGym ? "gym" : "home"])} size={22} className="picker-item-icon" />
                   <span className="picker-item-text">
                     <div className="picker-item-name">{exercise.name}</div>
                     {alreadyAdded ? (

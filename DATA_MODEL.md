@@ -17,10 +17,10 @@ If weight/reps were copied into every workout that uses an exercise, the same ex
 
 ```
 exercises[]   <-- one source of truth per exercise (target weight, reps, cues, links)
-workouts[]    <-- superset structure + protocol, referencing exercise ids only
+workouts[]    <-- superset structure + protocol, referencing exercise ids, plus each one's settings
 ```
 
-**One exception to "exactly one place weight/reps lives":** the working target and warmup override are each split into a Home value and a Gym value (see `targets`/`warmupLoads` below) — not because two workouts of the *same* type should ever disagree, but because a gym's weight has nothing to do with what's owned at home, and letting one silently overwrite the other was a real bug (confirmed: dialing in 40 lbs for a Gym chest press silently showed 40 lbs on the Home version of the same exercise too, a weight not even owned at home). Two Home workouts sharing an exercise still share its Home target, same as before — the split is by venue, not by individual workout.
+**Superseded: weights now live on each workout.** The note's original principle was one shared value per exercise. In use that was wrong — a weight is a property of *an exercise in a particular workout* (bodyweight on vacation, a different load in a light day, a rack at the gym). So `workouts[].settings[exerciseId]` holds `{ target, warmupLoad, warmupReps }`, and that is what every screen reads and edits (`settingsFor()` in `lib/settings.ts`). The exercise keeps `name`, `progression[]`, and *starting values* (`targets`/`warmupLoads`/`warmupReps`) used only to fill in a workout the first time the exercise is added to it (`withSettings()`); they're updated to whatever was last saved.
 
 ## `exercises[]`
 
@@ -106,7 +106,9 @@ targets: {
 }
 ```
 
-**Split by venue, not just one shared value.** Every read site (`getWorkingLines()`, `getWarmupLines()`, Edit Mode, Movement Detail) picks `targets.home` or `targets.gym` from whichever workout it's currently rendering for (`workout.type`); nothing ever falls back to "the other one" or merges them. A brand-new exercise seeds both buckets with the same entered value (see `createExercise` in `DataContext.tsx`) — they only diverge once one is actually edited from within a Gym or Home workout. Editing always writes through `updateExerciseTarget(exerciseId, isGym, ...)`, which replaces exactly one bucket.
+**These are starting values, per venue.** `targets.home` / `targets.gym` (and `warmupLoads`) are copied into a workout's `settings` when the exercise is first added to it, and overwritten with whatever was last saved from a workout of that kind. Screens never read them for a workout that already has settings.
+
+**Migration:** `migrate()` in `storage.ts` runs `withSettings()` over every workout on load, snapshotting missing settings from these values, so data from before per-workout settings looks identical until something is edited. An edit writes the exercise and that workout's settings in one save (`saveExerciseInWorkout()`), after all other workouts already hold their own copies. A device still running an older version drops `settings` from a workout it saves in the builder; they are then re-snapshotted from the starting values.
 
 Before this split, there was exactly one shared `target` — editing the working weight from a Gym workout silently changed what a Home workout using the same exercise showed too, which is how a Gym chest press ended up dialed to a weight (40 lbs on one side) that wasn't even owned at home. Migrating an older snapshot seeds both `home` and `gym` from whatever single `target` it finds (see `storage.ts`'s `migrate()`) — they start out identical and only diverge from the next edit onward, so migrating alone doesn't retroactively fix a value that's wrong for one venue; that still needs a manual edit once, the same as any other data correction.
 
@@ -151,10 +153,10 @@ For the other asymmetric-*capable* exercises (Side Lunges, Single Leg Deadlift),
 This is **not** a per-session workout log — you don't need to check in every time you do the workout. It's a lightweight log of the trainer's own dated notes on weight changes (e.g. Side Lunges: "6/25- used 6lbs", "7/24- used 10lbs", and the current value dated "7/28"). You'd add an entry here only when the target weight/reps actually changes, which is exactly what "track how the reps/weight goes up over time" needs — a timeline of target changes, not a diary of every workout instance.
 
 ```
-{ date: "YYYY-MM-DD", load: Load | null, reps: number | null, note: string | null, side?: "left" | "right", venue?: "home" | "gym" }
+{ date: "YYYY-MM-DD", load: Load | null, reps: number | null, note: string | null, side?: "left" | "right", venue?: "home" | "gym", workoutId?: string }
 ```
 
-**`venue`** records which kind of workout the change was made from, for the same reason `targets`/`warmupLoads` are split: Home and Gym weights are independent, and one shared timeline put a gym 45 lb chest press next to a home 20 lb one. Absent means Home (the trainer-note and pre-gym entries). **One entry per day, venue, and side:** Edit Mode saves replace an earlier un-noted entry with the same date/venue/side rather than appending (`updateExerciseTarget`), so fixing a typo or nudging a weight twice in a session doesn't leave two rows; entries with a `note` are always kept. Dates use the device's local calendar day, not UTC, so one day's saves group together.
+**`venue`** records which kind of workout the change was made from, for the same reason `targets`/`warmupLoads` are split: Home and Gym weights are independent, and one shared timeline put a gym 45 lb chest press next to a home 20 lb one. Absent means Home (the trainer-note and pre-gym entries). **One entry per day, workout, venue, and side:** Edit Mode saves replace an earlier un-noted entry with the same date/venue/side rather than appending (`updateExerciseTarget`), so fixing a typo or nudging a weight twice in a session doesn't leave two rows; entries with a `note` are always kept. Dates use the device's local calendar day, not UTC, so one day's saves group together.
 
 **Assumption flagged:** the source note only gave month/day ("6/25", "7/24", "7/28"), no year. Since today's date is 2026-08-05 and those three dates fall in a plausible recent progression right before today, I inferred year **2026**. If the note is actually older than that, these dates need correcting.
 

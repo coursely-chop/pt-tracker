@@ -5,6 +5,7 @@ import { GymModeContext, Stepper } from "../components/LoadControls";
 import ExerciseIcon from "../components/ExerciseIcon";
 import { useData } from "../lib/DataContext";
 import { resolveExerciseIcon } from "../lib/exerciseIcons";
+import { settingsFor } from "../lib/settings";
 import { homePath } from "../lib/homeTab";
 import { WORKOUT_EMOJI_GROUPS, firstEmoji } from "../lib/workoutEmoji";
 import type { Superset, Workout, WorkoutProtocol } from "../types";
@@ -369,7 +370,9 @@ export default function WorkoutBuilder() {
               <div key={slot.key} className="builder-slot-group">
                 <div className="builder-slot-row">
                   <div className="builder-slot-name">
-                    {exercise && <ExerciseIcon icon={resolveExerciseIcon(exercise, workoutType)} size={18} className="builder-slot-icon" />}
+                    {exercise && <ExerciseIcon icon={resolveExerciseIcon(
+                        existingWorkout ? settingsFor(existingWorkout, exercise).target : exercise.targets[workoutType]
+                      )} size={18} className="builder-slot-icon" />}
                     <span>{exercise?.name ?? "Unknown exercise"}</span>
                   </div>
                   <div className="builder-slot-controls">

@@ -6,6 +6,7 @@ import { notesForExercise } from "../lib/notes";
 import ExerciseIcon from "../components/ExerciseIcon";
 import { useData } from "../lib/DataContext";
 import { resolveExerciseIcon } from "../lib/exerciseIcons";
+import { settingsFor } from "../lib/settings";
 import type { Note } from "../types";
 
 const SWIPE_THRESHOLD_PX = 60;
@@ -74,7 +75,8 @@ export default function MovementDetail() {
   }
 
   const { protocol } = workout.structure;
-  const target = exercise.targets[workout.type === "gym" ? "gym" : "home"];
+  const settings = settingsFor(workout, exercise);
+  const { target } = settings;
 
   const slots = [...workout.supersets]
     .sort((a, b) => a.order - b.order)
@@ -83,7 +85,7 @@ export default function MovementDetail() {
   const previousExerciseId = slotIndex > 0 ? slots[slotIndex - 1]?.exerciseIds[0] : undefined;
   const nextExerciseId = slotIndex >= 0 ? slots[slotIndex + 1]?.exerciseIds[0] : undefined;
 
-  const warmupLines = getWarmupLines(protocol.warmupSets, exercise, equipment, workout.type === "gym");
+  const warmupLines = getWarmupLines(protocol.warmupSets, settings, equipment, workout.type === "gym");
   const workingLines = getWorkingLines(protocol.workingSets, target);
   const historyPath = `/workouts/${workout.id}/exercises/${exercise.id}/history`;
   const exerciseNotes = notesForExercise(notes, exercise.id);
@@ -202,7 +204,7 @@ export default function MovementDetail() {
       <div key={exercise.id} className={`movement-content slide-${direction}`}>
         <div className="movement-header">
           <h1 className="screen-title movement-title">
-            <ExerciseIcon icon={resolveExerciseIcon(exercise, workout.type)} size={26} className="movement-title-icon" />
+            <ExerciseIcon icon={resolveExerciseIcon(target)} size={26} className="movement-title-icon" />
             <span>{exercise.name}</span>
           </h1>
           <div className="swipe-cluster">
@@ -233,7 +235,7 @@ export default function MovementDetail() {
             className="detail-section detail-set-lines-btn"
             aria-label={`Edit ${exercise.name} warmup`}
             disabled={noteEditorOpen}
-            onClick={() => openEditMode(exercise.id, workout.type === "gym")}
+            onClick={() => openEditMode(exercise.id, workout.id)}
           >
             <div className="detail-section-label">
               <SetLinesLabel label="Warmup" sets={warmupLines.sets} />
@@ -246,7 +248,7 @@ export default function MovementDetail() {
             className="detail-section detail-set-lines-btn"
             aria-label={`Edit ${exercise.name} warmup`}
             disabled={noteEditorOpen}
-            onClick={() => openEditMode(exercise.id, workout.type === "gym")}
+            onClick={() => openEditMode(exercise.id, workout.id)}
           >
             <div className="detail-section-label">Warmup</div>
             <div className="set-line-none">None required</div>
@@ -258,7 +260,7 @@ export default function MovementDetail() {
           className="detail-section detail-set-lines-btn"
           aria-label={`Edit ${exercise.name} working set reps and weight`}
           disabled={noteEditorOpen}
-          onClick={() => openEditMode(exercise.id, workout.type === "gym")}
+          onClick={() => openEditMode(exercise.id, workout.id)}
         >
           <div className="detail-section-label">
             <SetLinesLabel label="Working" sets={protocol.workingSets} />

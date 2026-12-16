@@ -6,7 +6,7 @@ import {
   pickWarmupPtBand,
   pickWarmupWeight,
 } from "./equipment";
-import type { Equipment, Exercise, ExerciseTarget, Load, LoopBandLoad } from "../types";
+import type { Equipment, ExerciseSettings, ExerciseTarget, Load, LoopBandLoad } from "../types";
 
 export function capitalize(s: string): string {
   return s.charAt(0).toUpperCase() + s.slice(1);
@@ -131,12 +131,9 @@ export function computeWarmupLoad(load: Load | null, equipment: Equipment, isGym
  * the one thing about warmup that never derives from the working target. Null
  * warmupReps means this exercise has no warmup at all — no line, computed or not.
  */
-export function getWarmupLines(sets: number, exercise: Exercise, equipment: Equipment, isGym: boolean): SetLines | null {
-  const { warmupReps } = exercise;
+export function getWarmupLines(sets: number, settings: ExerciseSettings, equipment: Equipment, isGym: boolean): SetLines | null {
+  const { warmupReps, warmupLoad, target } = settings;
   if (warmupReps == null) return null;
-  const bucket = isGym ? "gym" : "home";
-  const target = exercise.targets[bucket];
-  const warmupLoad = exercise.warmupLoads[bucket];
 
   if (target.sides) {
     const { left, right } = target.sides;

@@ -1,5 +1,5 @@
 import { EXERCISE_ICONS, type ExerciseIconDef } from "./exerciseIconData";
-import type { Exercise, Load } from "../types";
+import type { ExerciseTarget, Load } from "../types";
 
 export type { ExerciseIconDef };
 
@@ -19,12 +19,8 @@ export function iconForKind(kind: Load["kind"]): ExerciseIconDef {
   return EXERCISE_ICONS.find((i) => i.key === ICON_KEY_BY_KIND[kind]) ?? EXERCISE_ICONS[0];
 }
 
-/** The resistance type shown for an exercise in a given kind of workout. */
-export function exerciseKind(exercise: Exercise, venue: "home" | "gym"): Load["kind"] {
-  const target = exercise.targets[venue];
-  return target.load?.kind ?? target.sides?.left.load.kind ?? "bodyweight";
-}
-
-export function resolveExerciseIcon(exercise: Exercise, venue: "home" | "gym"): ExerciseIconDef {
-  return iconForKind(exerciseKind(exercise, venue));
+/** The icon for an exercise as set up in one workout (or its starting values),
+ * from that target's resistance type. */
+export function resolveExerciseIcon(target: ExerciseTarget): ExerciseIconDef {
+  return iconForKind(target.load?.kind ?? target.sides?.left.load.kind ?? "bodyweight");
 }

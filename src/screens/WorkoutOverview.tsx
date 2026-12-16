@@ -5,6 +5,7 @@ import { formatDate, getWarmupLines, getWorkingLines, localDateISO, todayISO } f
 import ExerciseIcon from "../components/ExerciseIcon";
 import { useData } from "../lib/DataContext";
 import { resolveExerciseIcon } from "../lib/exerciseIcons";
+import { settingsFor } from "../lib/settings";
 import { homePath } from "../lib/homeTab";
 
 export default function WorkoutOverview() {
@@ -119,23 +120,21 @@ export default function WorkoutOverview() {
                   {slot.exerciseIds.map((exerciseId) => {
                     const exercise = getExercise(exerciseId);
                     if (!exercise) return null;
-                    const warmupLines = getWarmupLines(protocol.warmupSets, exercise, equipment, workout.type === "gym");
-                    const workingLines = getWorkingLines(
-                      protocol.workingSets,
-                      exercise.targets[workout.type === "gym" ? "gym" : "home"]
-                    );
+                    const settings = settingsFor(workout, exercise);
+                    const warmupLines = getWarmupLines(protocol.warmupSets, settings, equipment, workout.type === "gym");
+                    const workingLines = getWorkingLines(protocol.workingSets, settings.target);
 
                     return (
                       <div key={exerciseId} className="slot-card">
                         <Link to={`/workouts/${workout.id}/exercises/${exerciseId}`} className="exercise-name">
-                          <ExerciseIcon icon={resolveExerciseIcon(exercise, workout.type)} size={20} className="exercise-name-icon" />
+                          <ExerciseIcon icon={resolveExerciseIcon(settings.target)} size={20} className="exercise-name-icon" />
                           <span>{exercise.name}</span>
                         </Link>
                         <button
                           type="button"
                           className="set-lines-row set-lines-btn"
                           aria-label={`Edit ${exercise.name} warmup and working sets`}
-                          onClick={() => openEditMode(exerciseId, workout.type === "gym")}
+                          onClick={() => openEditMode(exerciseId, workout.id)}
                         >
                           <div className="set-line-panel">
                             <span className="set-line-label">
